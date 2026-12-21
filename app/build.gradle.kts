@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -20,12 +22,28 @@ android {
         buildConfigField("String", "TOMTOM_KEY", "\"$tomtomKey\"")
     }
 
+    signingConfigs {
+        // Shared local key (outside the repo) so debug and release builds update each other in place.
+        val props = Properties()
+        val propsFile = File(System.getProperty("user.home"), "Developer/tools/signing.properties")
+        if (propsFile.exists()) propsFile.inputStream().use { props.load(it) }
+        if (props.isNotEmpty()) create("local") {
+            storeFile = file(props.getProperty("storeFile"))
+            storePassword = props.getProperty("storePassword")
+            keyAlias = props.getProperty("keyAlias")
+            keyPassword = props.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfigs.findByName("local")?.let { signingConfig = it }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("local") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -44,6 +62,7 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.5.0")
     implementation("androidx.compose.material:material-icons-core:1.7.8")
 
+    implementation("androidx.car.app:app:1.7.0")
     implementation("org.maplibre.gl:android-sdk:13.8.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 

@@ -2,7 +2,17 @@ package dev.directions
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
+import dev.directions.data.Place
+import dev.directions.ui.go
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,16 +57,55 @@ import dev.directions.ui.SettingsScreen
 
 class MainActivity : ComponentActivity() {
     private lateinit var app: AppModel
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         app = (application as DirectionsApp).model
+        if (savedInstanceState == null) handleIntent(intent)
         setContent {
             DirectionsTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { Root(app) }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    // geo:lat,lon?q=address links (e.g. from Calendar) open a route preview to that place.
+    private fun handleIntent(intent: Intent) {
+        val uri = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme == "geo" } ?: return
+        intent.data = null
+        val link = GeoLink.parse(uri) ?: return
+        val coords = link.pos
+        val query = link.query
+        if (app.current is Screen.Navigating) return
+        scope.launch {
+            val place = when {
+                coords != null -> Place(query ?: "Dropped pin", "", coords)
+                query != null -> {
+                    Toast.makeText(this@MainActivity, "Finding $query…", Toast.LENGTH_SHORT).show()
+                    app.search(query).firstOrNull()
+                }
+                else -> null
+            }
+            if (place == null) {
+                Toast.makeText(this@MainActivity, "Couldn't find that address", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            app.popTo(Screen.Home)
+            go(app, place)
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        scope.cancel()
     }
 
     override fun onStart() {

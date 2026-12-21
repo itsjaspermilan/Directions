@@ -23,6 +23,7 @@ Kotlin, Jetpack Compose, package `dev.directions`, minSdk 31, arm64-v8a only.
 - **Live traffic**: optional TomTom traffic flow overlay on the map.
 - **Offline areas**: download a circular area (radius of 25, 50 or 100 km) around your location or a searched place. Each area contains road data for BRouter, Overture places for offline search, and map tiles. A size estimate is shown before downloading. Offline areas are limited to the United States and Canada.
 - **Shortcuts and settings**: editable Home and Work shortcuts, favourites, metric/imperial units, "Prefer offline routing", clear recents and shortcuts.
+- Android Auto: pick a saved, recent or searched destination on the car display and get turn-by-turn guidance (Car App Library navigation template; no map surface yet).
 
 ## How to use
 

@@ -90,8 +90,7 @@ class Store(context: Context) {
         prefs.edit().apply { if (p == null) remove(key) else putString(key, placeToJson(p).toString()) }.apply()
     }
 
-    private fun defaultUnits(): Units =
-        if (java.util.Locale.getDefault().country in setOf("US", "GB", "LR", "MM")) Units.Imperial else Units.Metric
+    private fun defaultUnits(): Units = Units.Metric
 
     companion object {
         fun placeToJson(p: Place) = JSONObject()
