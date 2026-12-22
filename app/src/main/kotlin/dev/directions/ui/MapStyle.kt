@@ -11,7 +11,7 @@ import kotlin.math.min
 
 /**
  * Dark map theme. OpenFreeMap has no dark style, so the Liberty style JSON is fetched (and cached for offline use)
- * and its colours are remapped in HSL. The tiles are unchanged, so downloaded offline maps keep working.
+ * and its colours are remapped in HSL, with a true-black ground and very dark surfaces so OLED screens leave most pixels off. The tiles are unchanged, so downloaded offline maps keep working.
  */
 object MapStyle {
     private const val URL = "https://tiles.openfreemap.org/styles/liberty"
@@ -37,7 +37,10 @@ object MapStyle {
     private fun darken(style: JSONObject): JSONObject {
         val layers = style.getJSONArray("layers")
         for (i in 0 until layers.length()) {
-            val paint = layers.getJSONObject(i).optJSONObject("paint") ?: continue
+            val layer = layers.getJSONObject(i)
+            val paint = layer.optJSONObject("paint") ?: continue
+            // Pure black ground: OLED pixels that are off draw no power.
+            if (layer.optString("type") == "background") { paint.put("background-color", "#000000"); continue }
             for (key in paint.keys().asSequence().toList()) {
                 val kind = kinds[key] ?: continue
                 paint.put(key, walk(paint.get(key), kind))
@@ -61,7 +64,7 @@ object MapStyle {
         val warm = c.s > 0.02 && (c.h < 75 || c.h > 335)
         val h = if (warm) 218.0 else c.h
         val (s, l) = when (kind) {
-            Kind.Surface -> (if (warm) minOf(c.s, 0.5) * 0.25 else c.s * 0.4) to 0.05 + 0.14 * c.l
+            Kind.Surface -> (if (warm) minOf(c.s, 0.5) * 0.25 else c.s * 0.4) to 0.008 + 0.075 * c.l
             Kind.Line -> (if (warm) minOf(c.s, 0.5) * 0.2 else c.s * 0.3) to 0.13 + 0.40 * c.l
             Kind.Text -> (if (warm) 0.1 else c.s * 0.6) to 0.95 - 0.7 * c.l
             Kind.Halo -> (if (warm) 0.1 else c.s * 0.5) to 0.06 + 0.08 * c.l
