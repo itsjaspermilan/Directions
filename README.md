@@ -96,7 +96,20 @@ The APK is written to `app/build/outputs/apk/debug/`. To install on a connected 
 ./gradlew installDebug
 ```
 
-Optional: add `tomtom.key=...` to `local.properties` first (see above). The release build type is minified and signed with the debug key.
+Optional: add `tomtom.key=...` to `local.properties` first (see above). The release build type is minified and signed with your key (see Signing below).
+
+### Signing
+
+Android only installs an update if it is signed with the same key as the installed app, so builds look for your own key in `~/Developer/tools/signing.properties`:
+
+```properties
+storeFile=/home/you/Developer/tools/local.keystore
+storePassword=...
+keyAlias=eclipse
+keyPassword=...
+```
+
+The [Eclipse installer](https://itsjaspermilan.com/eclipse) creates this key the first time it runs. To make one by hand, use `keytool -genkeypair -keystore ~/Developer/tools/local.keystore -alias eclipse -keyalg RSA -keysize 4096 -validity 10000`. If the file is missing, Gradle falls back to the standard Android debug key. No key is stored in this repo, and builds are never signed with anyone else's key. Back your key up: if you lose it, you have to uninstall the apps (which wipes their data) before you can update them.
 
 ## Project structure
 
