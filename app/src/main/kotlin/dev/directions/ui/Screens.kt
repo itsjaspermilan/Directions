@@ -451,7 +451,8 @@ fun NavigationScreen(app: AppModel) {
     val view = LocalView.current
     androidx.compose.runtime.DisposableEffect(Unit) {
         view.keepScreenOn = true
-        onDispose { view.keepScreenOn = false }
+        app.tracker.setNavigating(true)
+        onDispose { view.keepScreenOn = false; app.tracker.setNavigating(false) }
     }
     val loc = app.tracker.location
     val state = loc?.let { Guidance.update(route, it, app.tracker.accuracy) }

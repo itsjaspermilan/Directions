@@ -62,10 +62,26 @@ class LocationTracker(context: Context) {
 
     private var lastBearingLoc: LatLon? = null
     private var active = false
+    private var gpsFixed = false
 
-    private val listener = LocationListener { l: Location ->
+    /** While navigating, the map follows the GPS course, so the compass sensor is switched off to save power. */
+    fun setNavigating(on: Boolean) {
+        if (on == navigating) return
+        navigating = on
+        if (!active) return
+        if (on) { sm?.unregisterListener(sensorListener); smoothed = null; heading = null }
+        else rotationSensor?.let { sm?.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI) }
+    }
+    private var navigating = false
+
+    private val networkListener: LocationListener = LocationListener { l: Location -> onFix(l) }
+    private val listener: LocationListener = LocationListener { l: Location -> onFix(l) }
+
+    private fun onFix(l: Location) {
         // Don't let a coarse network fix override a fresh GPS fix.
-        if (l.provider == LocationManager.NETWORK_PROVIDER && accuracy < 50f && l.accuracy > accuracy) return@LocationListener
+        if (l.provider == LocationManager.NETWORK_PROVIDER && accuracy < 50f && l.accuracy > accuracy) return
+        // Once GPS is locked the network provider only costs power, so stop it.
+        if (l.provider == LocationManager.GPS_PROVIDER && !gpsFixed) { gpsFixed = true; lm.removeUpdates(networkListener) }
         val p = LatLon(l.latitude, l.longitude)
         rawLocation = l
         if (l.hasBearing() && l.speed > 1f) bearing = l.bearing
@@ -82,11 +98,12 @@ class LocationTracker(context: Context) {
     fun start() {
         if (active) return
         active = true
-        rotationSensor?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI) }
+        gpsFixed = false
+        if (!navigating) rotationSensor?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI) }
         for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
             if (lm.isProviderEnabled(provider)) {
                 lm.getLastKnownLocation(provider)?.let { if (location == null) listener.onLocationChanged(it) }
-                lm.requestLocationUpdates(provider, 1000L, 0f, listener)
+                lm.requestLocationUpdates(provider, 1000L, 0f, if (provider == LocationManager.GPS_PROVIDER) listener else networkListener)
             }
         }
     }
@@ -96,6 +113,7 @@ class LocationTracker(context: Context) {
         active = false
         sm?.unregisterListener(sensorListener)
         lm.removeUpdates(listener)
+        lm.removeUpdates(networkListener)
     }
 
     private fun bearingTo(a: LatLon, b: LatLon): Float {

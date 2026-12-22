@@ -115,6 +115,8 @@ fun MapPane(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val lastPad = remember { mutableStateOf(-1) }
+    val lastCam = remember { mutableStateOf<Pair<LatLon, Float>?>(null) }
+    LaunchedEffect(mapView, follow) { mapView.setMaximumFps(if (follow) 30 else 60) }
     var fitted by remember(alternatives, bottomInsetPx / 40, follow) { mutableStateOf(false) }
 
     DisposableEffect(owner, mapView) {
@@ -320,6 +322,10 @@ fun MapPane(
             lastPad.value = pad
         }
         if (follow && location != null) {
+            // Skip tiny moves: re-rendering the tilted map every second is the biggest GPU cost.
+            val last = lastCam.value
+            if (last != null && dev.directions.data.Geo.distance(last.first, location) < 4.0 && Math.abs(((bearing - last.second + 540f) % 360f) - 180f) < 5f) return@LaunchedEffect
+            lastCam.value = location to bearing
             m.animateCamera(CameraUpdateFactory.newCameraPosition(
                 CameraPosition.Builder().target(LatLng(location.lat, location.lon)).zoom(16.5).bearing(bearing.toDouble()).tilt(45.0).build()), 900)
         } else if (!follow && route != null && !fitted && route.points.size > 1) {
