@@ -122,7 +122,7 @@ class CarNavigationScreen(carContext: CarContext, private val model: AppModel) :
             Turn.ExitRight -> Maneuver.TYPE_OFF_RAMP_NORMAL_RIGHT
             Turn.Arrive -> Maneuver.TYPE_DESTINATION
         },
-    ).apply { if (t == Turn.Roundabout) setRoundaboutExitNumber(1) }.build()
+    ).setIcon(TurnIcons.of(t)).apply { if (t == Turn.Roundabout) setRoundaboutExitNumber(1) }.build()
 
     private fun step(s: dev.directions.data.Step): Step =
         Step.Builder(s.text).setManeuver(maneuver(s.turn)).apply { s.street?.let { setRoad(it) } }.build()
