@@ -41,6 +41,7 @@ class CarNavigationScreen(carContext: CarContext, private val model: AppModel) :
     private var state: NavState? = null
     private var lastReroute = 0L
     private var ended = false
+    private var shown: List<Any>? = null
 
     init {
         nav.setNavigationManagerCallback(object : NavigationManagerCallback {
@@ -82,7 +83,12 @@ class CarNavigationScreen(carContext: CarContext, private val model: AppModel) :
         state = s
         model.stops.removeAll { Geo.distance(it.pos, loc) < 60 }
         if (s.arrived) return end()
-        invalidate()
+        // The host rate-limits template updates, so only send one when something visible changes.
+        val key = listOf(System.identityHashCode(route), route.steps.indexOf(s.step), (s.distanceToStepM / 10).roundToInt(), (s.remainingM / 100).roundToInt(), (System.currentTimeMillis() / 1000 + etaSeconds(s)) / 60)
+        if (key != shown) {
+            shown = key
+            invalidate()
+        }
         updateTrip(route, s)
         if (s.offRoute && System.currentTimeMillis() - lastReroute > 8000) {
             lastReroute = System.currentTimeMillis()
@@ -90,11 +96,14 @@ class CarNavigationScreen(carContext: CarContext, private val model: AppModel) :
         }
     }
 
-    private fun distance(m: Double): Distance = when (model.store.units) {
+    private fun distance(metres: Double): Distance {
+        val m = metres.coerceAtLeast(0.0)
+        return when (model.store.units) {
         Units.Metric -> if (m < 1000) Distance.create(m.roundToInt().toDouble(), Distance.UNIT_METERS)
         else Distance.create(m / 1000, Distance.UNIT_KILOMETERS)
         Units.Imperial -> if (m * 3.28084 < 900) Distance.create((m * 3.28084).roundToInt().toDouble(), Distance.UNIT_FEET)
         else Distance.create(m / 1609.344, Distance.UNIT_MILES)
+        }
     }
 
     private fun maneuver(t: Turn): Maneuver = Maneuver.Builder(
@@ -118,17 +127,19 @@ class CarNavigationScreen(carContext: CarContext, private val model: AppModel) :
     private fun step(s: dev.directions.data.Step): Step =
         Step.Builder(s.text).setManeuver(maneuver(s.turn)).apply { s.street?.let { setRoad(it) } }.build()
 
-    private fun estimate(s: NavState) = TravelEstimate.Builder(
-        distance(s.remainingM),
-        DateTimeWithZone.create(System.currentTimeMillis() + (s.etaS * 1000).toLong(), TimeZone.getDefault()),
-    ).setRemainingTimeSeconds(s.etaS.toLong()).build()
+    private fun etaSeconds(s: NavState) = s.etaS.toLong().coerceAtLeast(0)
+
+    private fun arrival(s: NavState) = DateTimeWithZone.create(System.currentTimeMillis() + etaSeconds(s) * 1000, TimeZone.getDefault())
+
+    private fun estimate(s: NavState) =
+        TravelEstimate.Builder(distance(s.remainingM), arrival(s)).setRemainingTimeSeconds(etaSeconds(s)).build()
 
     private fun updateTrip(route: dev.directions.data.Route, s: NavState) {
         val dest = model.destination ?: return
         nav.updateTrip(
             Trip.Builder()
                 .addDestination(Destination.Builder().setName(dest.name).setAddress(dest.subtitle).build(), estimate(s))
-                .addStep(step(s.step), TravelEstimate.Builder(distance(s.distanceToStepM), DateTimeWithZone.create(System.currentTimeMillis() + (s.etaS * 1000).toLong(), TimeZone.getDefault())).build())
+                .addStep(step(s.step), TravelEstimate.Builder(distance(s.distanceToStepM), arrival(s)).build())
                 .setLoading(false)
                 .build(),
         )

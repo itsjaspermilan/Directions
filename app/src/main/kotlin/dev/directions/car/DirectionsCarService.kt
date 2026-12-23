@@ -2,10 +2,14 @@ package dev.directions.car
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import androidx.car.app.AppManager
 import androidx.car.app.CarAppService
 import androidx.car.app.Screen
+import androidx.car.app.ScreenManager
 import androidx.car.app.Session
 import androidx.car.app.validation.HostValidator
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import dev.directions.DirectionsApp
 
 /** Android Auto entry point: pick a saved or searched destination, then follow turn-by-turn guidance on the car display. */
@@ -19,8 +23,16 @@ class DirectionsCarService : CarAppService() {
 
         override fun onCreateScreen(intent: Intent): Screen {
             val model = (application as DirectionsApp).model
-            return if (model.current is dev.directions.Screen.Navigating && model.route != null) CarNavigationScreen(carContext, model)
-            else DestinationScreen(carContext, model, intent).also { destinations = it }
+            val map = CarMap(carContext, model)
+            carContext.getCarService(AppManager::class.java).setSurfaceCallback(map)
+            lifecycle.addObserver(object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) = map.destroy()
+            })
+            val root = DestinationScreen(carContext, model, intent).also { destinations = it }
+            // Reconnecting mid-trip resumes guidance, with the destination list underneath for when it ends.
+            if (model.current !is dev.directions.Screen.Navigating || model.route == null) return root
+            carContext.getCarService(ScreenManager::class.java).push(root)
+            return CarNavigationScreen(carContext, model)
         }
 
         // Other apps (e.g. Calendar) send CarContext.ACTION_NAVIGATE with a geo: address.
