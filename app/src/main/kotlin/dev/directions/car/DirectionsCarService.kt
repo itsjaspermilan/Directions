@@ -10,7 +10,12 @@ import androidx.car.app.Session
 import androidx.car.app.validation.HostValidator
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import dev.directions.AppModel
 import dev.directions.DirectionsApp
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Android Auto entry point: pick a saved or searched destination, then follow turn-by-turn guidance on the car display. */
 class DirectionsCarService : CarAppService() {
@@ -29,11 +34,26 @@ class DirectionsCarService : CarAppService() {
                 override fun onDestroy(owner: LifecycleOwner) = map.destroy()
             })
             val root = DestinationScreen(carContext, model, intent).also { destinations = it }
-            // Reconnecting mid-trip resumes guidance, with the destination list underneath for when it ends.
-            if (model.current !is dev.directions.Screen.Navigating || model.route == null) return root
-            carContext.getCarService(ScreenManager::class.java).push(root)
+            val screens = carContext.getCarService(ScreenManager::class.java)
+            // Navigation started on the phone (or still running from before a reconnect) shows up on the car too.
+            val follow = MainScope()
+            lifecycle.addObserver(object : DefaultLifecycleObserver {
+                override fun onCreate(owner: LifecycleOwner) {
+                    follow.launch {
+                        while (true) {
+                            delay(1000)
+                            if (navigating(model) && screens.top !is CarNavigationScreen) screens.push(CarNavigationScreen(carContext, model))
+                        }
+                    }
+                }
+                override fun onDestroy(owner: LifecycleOwner) = follow.cancel()
+            })
+            if (!navigating(model)) return root
+            screens.push(root)
             return CarNavigationScreen(carContext, model)
         }
+
+        private fun navigating(model: AppModel) = model.current is dev.directions.Screen.Navigating && model.route != null
 
         // Other apps (e.g. Calendar) send CarContext.ACTION_NAVIGATE with a geo: address.
         override fun onNewIntent(intent: Intent) {

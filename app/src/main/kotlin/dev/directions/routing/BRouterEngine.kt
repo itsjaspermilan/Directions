@@ -69,7 +69,7 @@ class BRouterEngine(private val context: Context) {
             for (i in 0 until hints.length()) {
                 val h = hints.getJSONArray(i)
                 val (turn, text) = describe(h.getInt(1), h.getInt(2))
-                steps += Step(turn, text, h.getInt(0))
+                steps += Step(turn, text, h.getInt(0), roundaboutExit = h.getInt(2).takeIf { turn == Turn.Roundabout && it > 0 })
             }
         }
         steps += Step(Turn.Arrive, "Arrive at your destination", points.lastIndex)
@@ -97,8 +97,8 @@ class BRouterEngine(private val context: Context) {
         5, 18 -> Turn.Right to "Turn right"
         6 -> Turn.SlightRight to "Turn slightly right"
         7 -> Turn.SharpRight to "Turn sharp right"
-        8, 16 -> Turn.SlightLeft to "Keep left"
-        9 -> Turn.SlightRight to "Keep right"
+        8, 16 -> Turn.KeepLeft to "Keep left"
+        9 -> Turn.KeepRight to "Keep right"
         10, 11, 15 -> Turn.UTurn to "Make a U-turn"
         12 -> Turn.ExitRight to "Take the exit"
         13, 14 -> Turn.Roundabout to if (exit > 0) "At the roundabout, take exit $exit" else "Enter the roundabout"

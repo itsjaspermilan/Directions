@@ -128,15 +128,21 @@ object TomTom {
             val turn = when (type) {
                 "LOCATION_DEPARTURE" -> Turn.Start
                 "LOCATION_ARRIVAL" -> Turn.Arrive
-                else -> turn(o.optString("maneuver"))
+                else -> turn(o.optString("maneuver"), o.optDouble("turnAngleInDecimalDegrees", 0.0))
             }
-            val street = o.optString("street").ifBlank { null }
+            val roadNumbers = o.optJSONArray("roadNumbers")?.let { a -> List(a.length()) { a.getString(it) }.joinToString(" / ") }?.ifBlank { null }
+            val street = o.optString("street").ifBlank { null } ?: roadNumbers
             // Legs repeat their end point (waypoint arrival then departure); keep one instruction per place.
             if (turn == Turn.Start && steps.isNotEmpty()) continue
             if (type == "LOCATION_ARRIVAL" && i < ins.length() - 1) continue
             var idx = o.optInt("pointIndex")
             if (steps.isNotEmpty() && idx < steps.last().shapeIndex) idx = steps.last().shapeIndex
-            steps += Step(turn, o.optString("message"), idx.coerceAtMost(points.lastIndex), street)
+            steps += Step(
+                turn, o.optString("message"), idx.coerceAtMost(points.lastIndex), street,
+                exit = o.optString("exitNumber").ifBlank { null },
+                sign = o.optString("signpostText").ifBlank { null },
+                roundaboutExit = o.optInt("roundaboutExitNumber").takeIf { it > 0 },
+            )
             val next = if (i + 1 < ins.length()) ins.getJSONObject(i + 1).optDouble("routeOffsetInMeters") else summary.getDouble("lengthInMeters")
             if (street != null) metres[street] = (metres[street] ?: 0.0) + (next - o.optDouble("routeOffsetInMeters"))
         }
@@ -173,19 +179,27 @@ object TomTom {
         )
     }
 
-    private fun turn(m: String) = when {
+    /** [angle] is the turn angle in degrees, negative to the left; it gives merges, ramps and exits their side. */
+    private fun turn(m: String, angle: Double) = when {
         m == "DEPART" -> Turn.Start
         m.startsWith("ARRIVE") -> Turn.Arrive
         m == "MAKE_UTURN" || m == "TRY_MAKE_UTURN" || m == "ROUNDABOUT_BACK" -> Turn.UTurn
         m.startsWith("ROUNDABOUT") -> Turn.Roundabout
         m == "MOTORWAY_EXIT_LEFT" -> Turn.ExitLeft
-        m == "MOTORWAY_EXIT_RIGHT" || m == "TAKE_EXIT" -> Turn.ExitRight
+        m == "MOTORWAY_EXIT_RIGHT" -> Turn.ExitRight
+        m == "TAKE_EXIT" -> if (angle < 0) Turn.ExitLeft else Turn.ExitRight
+        m == "ENTER_MOTORWAY" || m == "ENTER_FREEWAY" || m == "ENTER_HIGHWAY" ->
+            if (angle < -5) Turn.MergeLeft else if (angle > 5) Turn.MergeRight else Turn.Merge
+        m == "ENTRANCE_RAMP" -> if (angle < 0) Turn.RampLeft else Turn.RampRight
+        m == "SWITCH_PARALLEL_ROAD" || m == "SWITCH_MAIN_ROAD" -> if (angle < 0) Turn.KeepLeft else Turn.KeepRight
         m == "SHARP_LEFT" -> Turn.SharpLeft
         m == "SHARP_RIGHT" -> Turn.SharpRight
         m == "TURN_LEFT" || m == "WAYPOINT_LEFT" -> Turn.Left
         m == "TURN_RIGHT" || m == "WAYPOINT_RIGHT" -> Turn.Right
-        m == "BEAR_LEFT" || m == "KEEP_LEFT" -> Turn.SlightLeft
-        m == "BEAR_RIGHT" || m == "KEEP_RIGHT" -> Turn.SlightRight
+        m == "KEEP_LEFT" -> Turn.KeepLeft
+        m == "KEEP_RIGHT" -> Turn.KeepRight
+        m == "BEAR_LEFT" -> Turn.SlightLeft
+        m == "BEAR_RIGHT" -> Turn.SlightRight
         else -> Turn.Straight
     }
 

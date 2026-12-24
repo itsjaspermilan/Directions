@@ -25,7 +25,8 @@ enum class Mode(val label: String, val valhalla: String, val brouterProfile: Str
 
 enum class Turn {
     Start, Straight, SlightLeft, Left, SharpLeft, SlightRight, Right, SharpRight,
-    UTurn, Roundabout, ExitLeft, ExitRight, Arrive
+    UTurn, Roundabout, ExitLeft, ExitRight, Arrive,
+    KeepLeft, KeepRight, Merge, MergeLeft, MergeRight, RampLeft, RampRight,
 }
 
 data class Step(
@@ -33,7 +34,24 @@ data class Step(
     val text: String,
     val shapeIndex: Int,
     val street: String? = null,
-)
+    /** Exit number, e.g. "77" for "Exit 77". */
+    val exit: String? = null,
+    /** Signposted destination, e.g. "Hwy 404 N / Toronto". */
+    val sign: String? = null,
+    /** Which roundabout exit to take, counting from 1. */
+    val roundaboutExit: Int? = null,
+) {
+    /** The short name of where this step goes: the street, or the exit and its sign. */
+    val label: String
+        get() {
+            val toward = street ?: sign
+            return when {
+                exit != null -> "Exit $exit" + (toward?.let { " · $it" } ?: "")
+                toward != null -> toward
+                else -> text
+            }
+        }
+}
 
 /** One lane: the directions it allows, and which one the route follows (null if the lane isn't used). */
 data class Lane(val directions: List<String>, val follow: String?)

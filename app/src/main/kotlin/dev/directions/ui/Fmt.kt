@@ -29,10 +29,12 @@ object Fmt {
 
     /** Rotation of an "up" arrow for each manoeuvre. */
     fun rotation(t: Turn): Float = when (t) {
-        Turn.SlightLeft -> -45f
+        Turn.SlightLeft, Turn.KeepLeft, Turn.RampLeft -> -45f
+        Turn.MergeLeft -> -20f
+        Turn.MergeRight -> 20f
         Turn.Left, Turn.ExitLeft -> -90f
         Turn.SharpLeft -> -135f
-        Turn.SlightRight -> 45f
+        Turn.SlightRight, Turn.KeepRight, Turn.RampRight -> 45f
         Turn.Right, Turn.ExitRight -> 90f
         Turn.SharpRight -> 135f
         Turn.UTurn -> 180f

@@ -19,7 +19,9 @@ class LocationTracker(context: Context) {
     private val lm = context.getSystemService(LocationManager::class.java)
     private val sm = context.getSystemService(SensorManager::class.java)
     private val rotationSensor = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-    private var rawLocation: Location? = null
+    /** The latest fix as delivered, with its timestamp, speed and course. */
+    var rawLocation: Location? = null
+        private set
     private var smoothed: Float? = null
     /** Compass direction the phone is pointing (degrees from true north), or null without a sensor. */
     var heading by mutableStateOf<Float?>(null)

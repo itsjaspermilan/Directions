@@ -53,6 +53,24 @@ private fun headingCone(): android.graphics.Bitmap {
     return bmp
 }
 
+/** The driving puck: a blue chevron with a white rim, pointing up; the symbol layer rotates it to the course. */
+private fun navArrow(): android.graphics.Bitmap {
+    val size = 112
+    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val path = android.graphics.Path().apply {
+        moveTo(56f, 10f); lineTo(96f, 100f); lineTo(56f, 80f); lineTo(16f, 100f); close()
+    }
+    val c = android.graphics.Canvas(bmp)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; strokeWidth = 12f; strokeJoin = android.graphics.Paint.Join.ROUND
+        color = 0xFFFFFFFF.toInt(); setShadowLayer(6f, 0f, 2f, 0x66000000)
+    }
+    c.drawPath(path, paint)
+    paint.style = android.graphics.Paint.Style.FILL; paint.clearShadowLayer(); paint.color = 0xFF1A73E8.toInt()
+    c.drawPath(path, paint)
+    return bmp
+}
+
 /** Loads the base map: OpenFreeMap Liberty, recoloured for dark mode. Call off the main thread. */
 fun mapStyle(context: Context, dark: Boolean): Style.Builder {
     val json = if (dark) MapStyle.darkJson(context) else null
@@ -69,6 +87,7 @@ fun addOverlayLayers(s: Style, isDark: Boolean) {
     s.addSource(GeoJsonSource("me"))
     s.addSource(GeoJsonSource("dest"))
     s.addSource(GeoJsonSource("stops"))
+    s.addSource(GeoJsonSource("signals"))
     s.addLayer(LineLayer("alts-casing", "alts").withProperties(
         lineColor(0xFFFFFFFF.toInt()), lineWidth(9f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)))
     s.addLayer(LineLayer("alts-line", "alts").withProperties(
@@ -101,12 +120,22 @@ fun addOverlayLayers(s: Style, isDark: Boolean) {
         circleRadius(11f), circleColor(0xFFEA4335.toInt()), circleStrokeColor(0xFFFFFFFF.toInt()), circleStrokeWidth(4f)))
     s.addLayer(CircleLayer("stop-dot", "stops").withProperties(
         circleRadius(8f), circleColor(0xFFF9A825.toInt()), circleStrokeColor(0xFFFFFFFF.toInt()), circleStrokeWidth(3f)))
+    s.addImage("sig-stop", dev.directions.routing.SignalIcons.stop(56))
+    s.addImage("sig-lights", dev.directions.routing.SignalIcons.lights(56))
+    s.addLayer(SymbolLayer("signals", "signals").withProperties(
+        iconImage(get("icon")), iconSize(0.85f), iconAllowOverlap(true), iconIgnorePlacement(true)).also { it.minZoom = 13f })
     s.addImage("heading-cone", headingCone())
-    s.addLayer(SymbolLayer("me-heading", "me").withFilter(has("hdg")).withProperties(
+    s.addImage("nav-arrow", navArrow())
+    // While driving the puck is a chevron lying flat on the map; otherwise a dot with a heading beam.
+    val driving = has("nav")
+    s.addLayer(SymbolLayer("me-heading", "me").withFilter(org.maplibre.android.style.expressions.Expression.all(has("hdg"), org.maplibre.android.style.expressions.Expression.not(driving))).withProperties(
         iconImage("heading-cone"), iconRotate(get("hdg")), iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
         iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP), iconAllowOverlap(true), iconIgnorePlacement(true), iconSize(1f)))
-    s.addLayer(CircleLayer("me-dot", "me").withProperties(
+    s.addLayer(CircleLayer("me-dot", "me").withFilter(org.maplibre.android.style.expressions.Expression.not(driving)).withProperties(
         circleRadius(8f), circleColor(0xFF1A73E8.toInt()), circleStrokeColor(0xFFFFFFFF.toInt()), circleStrokeWidth(3f)))
+    s.addLayer(SymbolLayer("me-arrow", "me").withFilter(driving).withProperties(
+        iconImage("nav-arrow"), iconRotate(get("hdg")), iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+        iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP), iconAllowOverlap(true), iconIgnorePlacement(true), iconSize(0.8f)))
 }
 
 /** Adds the TomTom flow raster under the map labels. 512px tiles cost a quarter of the requests of 256px ones. */
