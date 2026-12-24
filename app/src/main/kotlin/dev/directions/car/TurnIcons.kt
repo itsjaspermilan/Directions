@@ -16,15 +16,21 @@ import kotlin.math.sin
 
 /**
  * Maneuver and lane glyphs for the car's turn card, drawn as road-sign style strokes: the path to take in white, the
- * road being left in grey. Android Auto hides the card when a step has no icon.
+ * road being left in grey. Android Auto hides the card when a step has no icon. The phone uses them too.
  */
 object TurnIcons {
     private const val SIZE = 128
     private const val DIM = 0x73FFFFFF
     private val cache = HashMap<Pair<Turn, Int?>, CarIcon>()
+    private val bitmaps = HashMap<Pair<Turn, Int?>, Bitmap>()
 
     fun of(t: Turn, roundaboutExit: Int? = null): CarIcon = cache.getOrPut(t to roundaboutExit) {
-        CarIcon.Builder(IconCompat.createWithBitmap(draw(t, roundaboutExit))).build()
+        CarIcon.Builder(IconCompat.createWithBitmap(bitmap(t, roundaboutExit))).build()
+    }
+
+    /** The same glyph as a white bitmap, for the phone's turn card and step lists (tinted there). */
+    fun bitmap(t: Turn, roundaboutExit: Int? = null): Bitmap = synchronized(bitmaps) {
+        bitmaps.getOrPut(t to roundaboutExit) { draw(t, roundaboutExit) }
     }
 
     /** One lane per cell, each with its allowed directions; the lanes the route follows are white, the rest grey. */

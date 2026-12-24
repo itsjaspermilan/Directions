@@ -86,7 +86,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -513,10 +512,7 @@ fun NavigationScreen(app: AppModel) {
             ) {
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                     val step = state?.step ?: route.steps.getOrNull(1) ?: route.steps.first()
-                    Icon(
-                        if (step.turn == Turn.Arrive) Icons.Filled.Place else Icons.Filled.ArrowBack, null,
-                        Modifier.size(88.dp).rotate(Fmt.rotation(step.turn) + 90f),
-                    )
+                    TurnIcon(step, Modifier.size(88.dp))
                     Spacer(Modifier.width(16.dp))
                     Column {
                         Text(Fmt.distance(state?.distanceToStepM ?: route.distanceM, units),
@@ -589,10 +585,7 @@ fun NavigationScreen(app: AppModel) {
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     val tint = if (i == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    Icon(
-                                        if (st.turn == Turn.Arrive) Icons.Filled.Place else Icons.Filled.ArrowBack, null,
-                                        Modifier.size(32.dp).rotate(Fmt.rotation(st.turn) + 90f), tint = tint,
-                                    )
+                                    TurnIcon(st, Modifier.size(32.dp), tint)
                                     Spacer(Modifier.width(14.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(st.text, style = MaterialTheme.typography.bodyLarge,

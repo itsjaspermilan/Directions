@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -194,8 +195,7 @@ fun StepList(route: Route, units: Units) {
             val segM = if (st.turn == dev.directions.data.Turn.Arrive) 0.0 else
                 route.cumulative[(route.steps.getOrNull(i + 1)?.shapeIndex ?: last).coerceIn(0, last)] - route.cumulative[st.shapeIndex.coerceIn(0, last)]
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (st.turn == dev.directions.data.Turn.Arrive) Icons.Filled.Place else Icons.Filled.ArrowBack, null,
-                    Modifier.size(26.dp).rotate(Fmt.rotation(st.turn) + 90f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                TurnIcon(st, Modifier.size(26.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(14.dp))
                 Text(st.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 if (segM > 0) Text(Fmt.distance(segM, units), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -236,4 +236,13 @@ fun LaneStrip(info: LaneInfo, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** The step's manoeuvre glyph (turn, keep, exit, merge, roundabout with its exit number, arrival), shared with the car. */
+@Composable
+fun TurnIcon(step: dev.directions.data.Step, modifier: Modifier, tint: Color = androidx.compose.material3.LocalContentColor.current) {
+    val image = remember(step.turn, step.roundaboutExit) {
+        dev.directions.car.TurnIcons.bitmap(step.turn, step.roundaboutExit).asImageBitmap()
+    }
+    Icon(image, null, modifier, tint = tint)
 }
